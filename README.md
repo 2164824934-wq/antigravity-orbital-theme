@@ -7,7 +7,7 @@
 ## 安装
 
 1. 准备 Windows 桌面版 Antigravity **2.36.0** 和带有 `node:sqlite` 的 **Node.js 22.13 或更高版本**。在终端执行 `node --version` 可检查 Node.js 是否已加入 PATH。
-2. 下载并完整解压项目，或用 Git 克隆本仓库。[下载 ZIP](https://github.com/2164824934-wq/antigravity-orbital-theme/archive/refs/heads/main.zip)
+2. 下载并完整解压项目，或用 Git 克隆本仓库。[下载 v1.1.0 Windows 安装包](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/download/v1.1.0/Antigravity-Orbital-v1.1.0-Windows.zip)
 3. 正常退出 Antigravity，双击解压目录里的 **Install.cmd**。看到安装成功提示后，用原来的快捷方式打开 Antigravity。
 
 安装器默认查找 `%LOCALAPPDATA%\Programs\Antigravity\resources\app.asar`。自定义安装目录可在项目目录的 PowerShell 中运行下面的命令，将示例路径换成自己的路径。
