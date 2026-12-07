@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Antigravity</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:transparent}
+  #stage{position:absolute;inset:0;overflow:hidden;background:#08090e;isolation:isolate}
+  #stage.leaving{background:transparent}
+  #stage.leaving .orbital-splash-sky{animation:release-sky .11s linear both}
+  #stage.leaving>canvas{animation:release-mark .46s ease-in-out both}
+  #stage.simple-exit{animation:release-sky .22s ease-out both}
+  #stage.leaving #waiting,#stage.simple-exit #waiting{display:none}
+  @keyframes release-sky{to{opacity:0}}
+  @keyframes release-mark{0%{opacity:1}100%{opacity:0}}
+  @media(prefers-reduced-motion:reduce){#stage.simple-exit{animation-duration:.1s}}
+  #stage>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+  #waiting{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);z-index:2;color:#c9c4d5;font:12px "Segoe UI",sans-serif}
+  #waiting button{margin-left:12px;padding:5px 11px;color:#ded9e8;background:#20202a;border:1px solid #696276;border-radius:6px;cursor:pointer}
+  :root{--orbital-planet:url("planet.webp");--orbital-lunar:url("lunar.webp");--orbital-galaxy:url("galaxy.webp");--orbital-galaxy-home:url("galaxy-home.webp")}
+</style>
+<link rel="stylesheet" href="orbital-sky.css">
+<main id="stage" aria-label="Antigravity 启动画面"><canvas></canvas><div id="waiting" hidden>正在等待工作区<button type="button">查看原界面</button></div></main>
+<script src="orbital-sky.js" defer></script>
+<script src="orbital-motion.js" defer></script>
+</html>

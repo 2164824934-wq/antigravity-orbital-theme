@@ -1,0 +1,74 @@
+.orbital-scene{
+  --ring-x:101.7%;--ring-y:13%;--ring-size:min(37vw,58vh);
+  --gx:27.2%;--gy:12.6%;--gwidth:min(20vw,30vh);--galaxy-flat:.84;--galaxy-tilt:-6deg;
+  --horizon:78.2%;
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none;isolation:isolate;
+  background:radial-gradient(ellipse at 52% 54%,#0a0a10 0%,#101116 57%,#101216 100%);
+}
+.orbital-scene>div,.orbital-scene>canvas{position:absolute;pointer-events:none}
+.orbital-scene .orbital-body-track{position:absolute;inset:0;transform-origin:0 0;pointer-events:none}
+.orbital-body-track>div{position:absolute}
+.orbital-scene canvas{width:100%;height:100%;inset:0}
+.orbital-scene .space-haze{inset:-4%;background:
+  radial-gradient(ellipse 17% 78% at 20% 39%,rgba(86,85,110,.085),transparent 88%),
+  radial-gradient(ellipse 12% 60% at 9% 54%,rgba(84,84,99,.08),transparent 80%),
+  radial-gradient(ellipse 26% 64% at 87% 48%,rgba(31,45,56,.09),transparent 80%),
+  radial-gradient(ellipse 34% 54% at 57% 47%,rgba(0,0,0,.34),transparent 90%);
+  transform:rotate(9deg)}
+.orbital-scene .spiral-galaxy{left:var(--gx);top:var(--gy);width:var(--gwidth);aspect-ratio:1.7;
+  background:var(--orbital-galaxy-home) center/contain no-repeat;opacity:.98;filter:brightness(1.12);
+  transform:translate(-50%,-50%) rotate(var(--galaxy-tilt)) scaleY(var(--galaxy-flat))}
+.orbital-scene .spiral-galaxy:before{content:"";position:absolute;inset:-30%;background:inherit;
+  opacity:.3;filter:blur(2px);mask-image:radial-gradient(ellipse,transparent 6%,#000 39%)}
+.orbital-scene .ring-system{left:var(--ring-x);top:var(--ring-y);width:var(--ring-size);aspect-ratio:1.5;
+  transform:translate(-50%,-50%)}
+.orbital-scene .ring-system:before{content:"";position:absolute;inset:0;background:var(--orbital-planet) center/100% 100% no-repeat;
+  transform:rotate(-6deg);filter:brightness(.51) saturate(.83);mask-image:linear-gradient(135deg,#000 42%,#000e 66%,#000a)}
+.orbital-scene .inner-satellite,.orbital-scene .left-limb{border-radius:50%;
+  background:radial-gradient(ellipse at 27% 20%,#484550 0%,#282732 18%,#11121b 44%,#07070c 75%);
+  box-shadow:inset .6px .7px 1px #a99dc1,1px 2px 9px #05050a75}
+.orbital-scene .inner-satellite{width:clamp(10px,2vw,26px);aspect-ratio:1;top:23%;left:83%;opacity:.68}
+.orbital-scene .left-limb{left:7%;top:60%;width:min(10vw,120px);aspect-ratio:1;
+  background:radial-gradient(ellipse at 72% 18%,#242730 0%,#0e1118 30%,#08090d 65%);
+  box-shadow:inset -.8px .65px 1px #a9a5be;opacity:.56}
+.orbital-scene .lunar-foreground{left:-.5%;width:107.5%;aspect-ratio:1536/650;top:var(--horizon);margin-top:-3.09vw;
+  background:var(--orbital-lunar) center top/100% 100% no-repeat;transform-origin:center top;filter:brightness(.69) saturate(.8);}
+.orbital-scene .lunar-surface{position:absolute;display:block;width:100%;height:100%;inset:0}
+.orbital-scene .lunar-foreground[data-rotating]{background-image:none}
+.orbital-splash-sky{--gx:33.1%;--gy:66.2%;--gwidth:min(29.5vw,45vh);--galaxy-flat:.68;--galaxy-tilt:-7deg;
+  --ring-x:102.5%;--ring-y:31.4%;--ring-size:min(81vw,126vh);--horizon:93%;z-index:0}
+.orbital-splash-sky .left-limb{display:none}
+.orbital-splash-sky .spiral-galaxy{background-image:var(--orbital-galaxy);opacity:.93;filter:none}
+.orbital-splash-sky .ring-system:before{transform:scaleY(.87) rotate(-6deg);filter:brightness(.43) saturate(.8)}
+.orbital-splash-sky .lunar-foreground{filter:brightness(.47) saturate(.88) drop-shadow(0 -1px 1.4px #c2acebba);
+  mask-image:linear-gradient(to bottom,#000 0%,#000 22%,#000a 85%)}
+.orbital-splash-sky .inner-satellite{left:60%;top:35%;width:min(2vw,18px);opacity:.48}
+#stage.running .orbital-splash-sky :is(.lunar-foreground,.ring-system,.spiral-galaxy,.inner-satellite){
+  animation-duration:2.52s;animation-timing-function:cubic-bezier(.43,0,.53,1);animation-fill-mode:both}
+#stage.running .orbital-splash-sky .lunar-foreground{animation-name:orbital-horizon-arrival}
+#stage.running .orbital-splash-sky .ring-system{animation-name:orbital-ring-arrival}
+#stage.running .orbital-splash-sky .spiral-galaxy{animation-name:orbital-galaxy-arrival}
+#stage.running .orbital-splash-sky .inner-satellite{animation-name:orbital-satellite-arrival}
+.orbital-workspace-sky{position:fixed;z-index:-1}
+.orbital-workspace-sky :is(.ring-system,.spiral-galaxy,.lunar-foreground,.inner-satellite,.left-limb){
+  transition:top .52s ease-in-out,left .52s ease-in-out,transform .52s ease-in-out}
+html[data-orbital-theme] body,html[data-orbital-theme][data-orbital-chat] body{
+  isolation:isolate;background:#0c0d13!important}
+html:not([data-orbital-theme]) .orbital-workspace-sky{display:none}
+html[data-orbital-chat] .orbital-workspace-sky{--horizon:72.9%;background:radial-gradient(ellipse at 54% 50%,#080b11 4%,#10181d 78%,#0c1617);
+  --gy:10.1%;--gx:23.8%;--galaxy-tilt:-12deg;--ring-x:99.6%;--ring-y:11%}
+html[data-orbital-chat] .orbital-workspace-sky .inner-satellite{left:80.5%}
+html[data-orbital-chat] .orbital-workspace-sky .left-limb{left:-1%;top:63%}
+html[data-orbital-chat] .orbital-workspace-sky .space-haze{background:
+  radial-gradient(ellipse 14% 69% at 18% 30%,#485d791c,transparent 92%),
+  radial-gradient(ellipse 8% 23% at 18% 15%,#617b9960,transparent 93%),
+  radial-gradient(ellipse 22% 62% at 91% 81%,#305d5c19,transparent 86%)}
+html[data-orbital-chat] .orbital-workspace-sky .lunar-foreground{filter:brightness(.70)}
+html[data-orbital-chat] .orbital-workspace-sky .lunar-foreground:after{
+  content:"";position:absolute;inset:0;background:linear-gradient(95deg,#3e9992 9%,#699c9b 42%,#768995 63%,#96809f 89%);mix-blend-mode:color;opacity:.52;
+  mask:var(--orbital-lunar) center top/100% 100% no-repeat;}
+@keyframes orbital-horizon-arrival{from{top:75.5%}to{top:var(--horizon)}}
+@keyframes orbital-ring-arrival{from{top:5%;left:100%}to{top:var(--ring-y);left:var(--ring-x)}}
+@keyframes orbital-galaxy-arrival{from{top:41.4%;left:27.6%}to{top:var(--gy);left:var(--gx)}}
+@keyframes orbital-satellite-arrival{from{top:32%;left:58.6%}to{top:57.4%;left:60.9%}}
+@media(prefers-reduced-motion:reduce){.orbital-scene,.orbital-scene *{animation:none!important;transition:none!important}}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "orbital-startup",
+  "displayName": "Antigravity Orbital",
+  "version": "1.1.0",
+  "logo": "assets/orbit.svg",
+  "description": "Companion to the in-window orbital startup animation and workspace theme."
+}
