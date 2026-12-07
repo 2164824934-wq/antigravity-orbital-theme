@@ -1,0 +1,9 @@
+node-path.txt
+*.asar
+*.asar.unpacked/
+theme-originals/
+backups/
+releases/
+.orbital-package.json
+.orbital-native-install.json
+node_modules/
