@@ -131,7 +131,7 @@
   }
 
   function getPanel() {
-    const open = node => visible(node) && !node.closest('[aria-hidden="true"],[inert],[data-state="closed"]') &&
+    const open = node => visible(node) && !node.closest('[aria-hidden="true"],[inert],[data-state="closed"],[data-ending-style],[data-closed]') &&
       getComputedStyle(node).opacity!=='0';
     const identified = [...document.querySelectorAll(modelsSelector)].filter(open);
     const native = identified.find(node => node.matches(byId('model-selector-panel'))) || identified[0];
@@ -147,6 +147,7 @@
   let menuState = null;
   let selection = null;
   let menuLease = null;
+  const pickerLevels = new WeakMap();
   const trace = window.__orbitalModelTrace = [];
   function modelTrace(event, model, detail='') {
     trace.push([Math.round(performance.now()),event,String(model||'').slice(0,72),String(detail).slice(0,160)]);
@@ -154,11 +155,11 @@
   }
 
   function activeModel(trigger) {
-    const text = normalized(trigger?.textContent);
+    const text = normalized(trigger?.getAttribute('data-model-label') || trigger?.textContent).split(/\s+·\s+/)[0];
     return modelName(text) || modelName(trigger ? label(trigger) : '');
   }
   function activeLevel(trigger) {
-    return effort(normalized(trigger.textContent)) || effort(label(trigger)) ||
+    return effort(trigger.getAttribute('data-model-label')?.split(/\s+·\s+/)[0]) || effort(normalized(trigger.textContent)) || effort(label(trigger)) ||
       effort(trigger.querySelector('[data-effort]')?.getAttribute('data-effort'));
   }
   function rowMatches(row, key) {
@@ -199,7 +200,8 @@
       const specificallyEffort=node.matches(byId('model-selector-effort-option')+', [role="radio"], [role="menuitemradio"], [data-effort]');
       if (words && words!==key && !(specificallyEffort && code && base)) continue;
       if (anchor && !specificallyEffort && words) continue;
-      picked.set(level,{level,control,selected:chosen(control)||chosen(node)});
+      picked.set(level,{level,control,selected:chosen(control)||chosen(node)||control.hasAttribute('data-checked')||
+        !!control.querySelector(byId('menu-item-check'))});
     }
     return [...picked.values()].sort((a,b)=>rank.indexOf(a.level)-rank.indexOf(b.level));
   }
@@ -223,6 +225,9 @@
     if (!current || !options.some(o=>o.level===current)) return false;
     state.levels=options.map(o=>o.level);
     state.current=current;
+    let remembered=pickerLevels.get(state.trigger);
+    if(!remembered)pickerLevels.set(state.trigger,remembered=new Map());
+    remembered.set(state.key,{levels:state.levels.slice(),time:performance.now()});
     return true;
   }
   function modelUnchanged(state) {
@@ -288,6 +293,12 @@
         setTimeout(()=>{if (state.request===request) {
           state.panel.removeAttribute('data-orbital-probing');
           state.hiddenFlyout?.removeAttribute('data-orbital-probe-options');
+          // On reopening, the pointer may land on another row before layout
+          // settles. A cancelled first probe must not suppress the slider.
+          if(!commit && !state.levels.length && state.probeCount<3 && modelUnchanged(state)){
+            state.probed=false;
+            schedule();
+          }
         }},130);
       }
     }
@@ -323,44 +334,87 @@
   function endMenuHandoff(action) {
     if(!action)return;
     action.copy?.remove();
-    if(menuLease===action)menuLease=null;
+    if(menuLease===action){
+      document.documentElement.removeAttribute('data-orbital-switch-cover');
+      menuLease=null;
+    }
   }
-  function menuHandoff(state,action) {
-    endMenuHandoff(menuLease);
-    const panel=state.panel, rect=panel.getBoundingClientRect(), copy=panel.cloneNode(true);
+  const pickerShell=panel=>panel.closest('[role="menu"]') || panel;
+  function makeMenuCopy(panel,action) {
+    const shell=pickerShell(panel), rect=shell.getBoundingClientRect(), copy=shell.cloneNode(true);
+    const originals=[shell,...shell.querySelectorAll('*')], replicas=[copy,...copy.querySelectorAll('*')];
     copy.inert=true;
     copy.setAttribute('aria-hidden','true');
     copy.setAttribute('data-orbital-menu-copy','');
     // The app can fade a still-connected menu before reporting that it closed.
     // Keep the visual copy out of native selector and focus lookups.
-    for(const node of [copy,...copy.querySelectorAll('[id],[data-testid],[autofocus]')]){
+    action.scrollOffsets=[];
+    for(let i=0;i<originals.length;i++){
+      const source=originals[i],node=replicas[i];
       node.removeAttribute('id');node.removeAttribute('data-testid');node.removeAttribute('autofocus');
+      if(source.scrollTop || source.scrollLeft)action.scrollOffsets.push([node,source.scrollLeft,source.scrollTop]);
+      // The copy is outside the native portal. Preserve its actual paint,
+      // including hovered rows, inherited theme colors and the glass frame.
+      if(node instanceof HTMLElement){
+        const css=getComputedStyle(source);
+        for(const prop of ['color','background-color','background-image','border-color','box-shadow'])
+          node.style.setProperty(prop,css.getPropertyValue(prop));
+      }
     }
-    copy.querySelectorAll('[data-orbital-probe-options]').forEach(node=>node.remove());
-    const style=getComputedStyle(panel);
+    const panelCopy=replicas[originals.indexOf(panel)];
+    panelCopy.querySelectorAll('[data-orbital-probe-options],[role="menu"]').forEach(node=>node.remove());
+    for(const owner of panel.querySelectorAll('[aria-controls]')){
+      const flyout=document.getElementById(owner.getAttribute('aria-controls'));
+      if(flyout && panel.contains(flyout) && flyout!==panel)replicas[originals.indexOf(flyout)]?.remove();
+    }
+    const style=getComputedStyle(shell);
     for(const property of ['display','padding','gap','flex-direction','align-items','font','color','direction']){
       copy.style.setProperty(property,style.getPropertyValue(property));
     }
     Object.assign(copy.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});
     if(!copy.querySelector('.orbital-effort') && sliderOwner)copy.prepend(sliderOwner.cloneNode(true));
     const copiedInput=copy.querySelector('.orbital-effort input');
-    if(copiedInput)copiedInput.value=String(action.levels.indexOf(action.level));
+    if(copiedInput)copiedInput.value=action.modelChoice ? (panel.querySelector('.orbital-effort input')?.value || '0') : String(action.levels.indexOf(action.level));
+    return copy;
+  }
+
+  function reopenNativePicker(trigger) {
+    const r=trigger.getBoundingClientRect();
+    const init={bubbles:true,composed:true,cancelable:true,view:window,button:0,
+      pointerType:'mouse',isPrimary:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+    for(const type of ['pointerdown','mousedown','pointerup','mouseup']){
+      const Constructor=type.startsWith('pointer')?PointerEvent:MouseEvent;
+      trigger.dispatchEvent(new Constructor(type,{...init,buttons:type.endsWith('down')?1:0}));
+    }
+    // Some client versions open on mousedown, others use the button's click.
+    if(trigger.getAttribute('aria-expanded')!=='true' && !getPanel())trigger.click();
+  }
+
+  function menuHandoff(state,action) {
+    endMenuHandoff(menuLease);
+    const panel=state.panel;
+    const startBox=pickerShell(panel).getBoundingClientRect(), anchorBox=action.trigger.getBoundingClientRect();
+    const horizontal=Math.abs(startBox.left-anchorBox.left)<=Math.abs(startBox.right-anchorBox.right) ? 'left' : 'right';
+    const vertical=startBox.bottom<=anchorBox.top+8 ? 'bottom' : 'top';
+    const copy=makeMenuCopy(panel,action);
     action.copy=copy;
     menuLease=action;
     let lastAttempt=-Infinity,missingSince=0,attempts=0,stablePanel=null,stableSince=0;
     const started=performance.now();
     function cover(){
-      if(copy.isConnected)return;
+      if(!copy || copy.isConnected)return;
       document.body.append(copy);
+      for(const [node,left,top] of action.scrollOffsets)node.scrollTo(left,top);
+      if(action.modelChoice)document.documentElement.setAttribute('data-orbital-switch-cover','');
       const live=sliderOwner?.querySelectorAll('.orbital-starflow i') || [];
       copy.querySelectorAll('.orbital-starflow i').forEach((streak,i)=>{
         const original=live[i]?.getAnimations()[0],animation=streak.getAnimations()[0];
         if(animation && original?.currentTime!=null)animation.currentTime=original.currentTime;
       });
     }
-    function settled(current){
-      if(!sliderOwner || !current.contains(sliderOwner))return false;
-      for(let el=sliderOwner.querySelector('input');el && el!==document.documentElement;el=el.parentElement){
+    function settled(current,needsSlider=true){
+      if(needsSlider && (!sliderOwner || !current.contains(sliderOwner)))return false;
+      for(let el=needsSlider ? sliderOwner.querySelector('input') : current;el && el!==document.documentElement;el=el.parentElement){
         const css=getComputedStyle(el);
         if(Number(css.opacity)<.999 || css.visibility==='hidden' || el.dataset.state==='closed')return false;
         if(el.getAnimations().some(animation=>animation.playState==='running' &&
@@ -370,14 +424,36 @@
     }
     // Mount synchronously, before sending even pointerdown to the native option.
     cover();
+    let lastBox=null;
     function update() {
       if(menuLease!==action)return;
       const now=performance.now();
       const trigger=action.trigger.isConnected ? action.trigger : action.composer?.querySelector(triggerSelector);
-      if(!action.keepOpen || now-started>1600 || !visible(trigger) || activeModel(trigger)!==action.key ||
+      if(!action.keepOpen || now-started>1600 || !visible(trigger) || trigger.matches(':disabled,[aria-disabled="true"]') ||
+          (!action.modelChoice && activeModel(trigger)!==action.key) ||
           trigger.closest(conversationSelector)!==action.view) {endMenuHandoff(action);return;}
       const current=getPanel(), expanded=trigger.getAttribute('aria-expanded');
       if(current && expanded!=='false'){
+        if(action.modelChoice){
+          if(current!==panel || attempts){
+            const key=activeModel(trigger);
+            if(menuState?.panel!==current || menuState.key!==key)syncSlider(current,trigger);
+            const box=pickerShell(current).getBoundingClientRect();
+            if((action.destination && action.destination!==key) || !settled(current,action.needsSlider) ||
+                box.width<1 || box.height<1){stablePanel=null;return;}
+            if(stablePanel!==current || !lastBox || ['left','top','width','height'].some(p=>Math.abs(lastBox[p]-box[p])>1)){
+              stablePanel=current;stableSince=now;lastBox=box;
+            }
+            const anchor=trigger.getBoundingClientRect();
+            const aligned=Math.abs(box[horizontal]-startBox[horizontal]-anchor[horizontal]+anchorBox[horizontal])<=2 &&
+              Math.abs(box[vertical]-startBox[vertical]-anchor.top+anchorBox.top)<=2;
+            // A temporary position may last several frames between native
+            // collision/layout passes. Prefer the previous anchor; allow a
+            // genuine side change once the new placement has stopped moving.
+            if(now-stableSince>=(aligned ? 65 : 220))endMenuHandoff(action);
+          }
+          return;
+        }
         if(menuState?.panel!==current || !current.contains(sliderOwner))syncSlider(current,trigger);
         const ready=current!==panel || (now-started>=300 && activeLevel(trigger)===action.level);
         if(ready && settled(current)){
@@ -396,22 +472,52 @@
       cover();
       if(now-lastAttempt<115 || (expanded==='true' && now-missingSince<130))return;
       lastAttempt=now;
-      modelTrace('open-attempt',action.key,'mode='+(attempts%2?'pointer':'click')+'; aria='+expanded);
-      if(attempts++%2===0)trigger.click();
-      else{
-        const r=trigger.getBoundingClientRect();
-        for(const type of ['pointerdown','mousedown','pointerup','mouseup','click']){
-          if(getPanel() && trigger.getAttribute('aria-expanded')!=='false')break;
-          const Constructor=type.startsWith('pointer')?PointerEvent:MouseEvent;
-          trigger.dispatchEvent(new Constructor(type,{bubbles:true,composed:true,cancelable:true,view:window,
-            button:0,buttons:type.endsWith('down')?1:0,pointerType:'mouse',isPrimary:true,
-            clientX:r.left+r.width/2,clientY:r.top+r.height/2}));
-        }
-      }
+      attempts++;
+      modelTrace('open-attempt',activeModel(trigger),'aria='+expanded);
+      reopenNativePicker(trigger);
     }
     action.update=update;
+    if(action.modelChoice)queueMicrotask(update);
     function paint() {if(menuLease===action){update();requestAnimationFrame(paint);}}
     requestAnimationFrame(paint);
+  }
+  function retainPickerOnChoice(event) {
+    if(!event.isTrusted || (event.type==='keydown' && !['Enter',' '].includes(event.key)))return;
+    const panel=getPanel();
+    if(!panel)return;
+    const row=event.target.closest?.(nativeRow+', '+groupSelector+', '+byId('model-selector-effort-option'));
+    if(!row || row.closest('.orbital-effort,:disabled,[aria-disabled="true"],[data-disabled=""],[data-disabled="true"],[role="menuitemcheckbox"]'))return;
+    const choices=[groupSelector,byId('model-selector-item'),byId('model-selector-effort-option'),byId('model-selector-orchestrator')].join(',');
+    if(!row.matches(choices) && !row.querySelector(choices))return;
+    const group=row.closest(groupSelector) || row.querySelector(groupSelector);
+    let owner=null, flyout=null;
+    for(const anchor of panel.querySelectorAll(groupSelector)){
+      const link=anchor.closest('[aria-controls]') || anchor.querySelector('[aria-controls]');
+      const content=link && document.getElementById(link.getAttribute('aria-controls'));
+      if(visible(content) && (content.contains(row) || anchor===group)){
+        owner=anchor;flyout=content;break;
+      }
+    }
+    if(!panel.contains(row) && !flyout?.contains(row))return;
+    // Collect only real options belonging to this choice. The old menu may
+    // vanish synchronously; the new menu can use these while its flyout mounts.
+    const key=modelName((group || owner)?.getAttribute('data-model-base') || row.closest('[data-model-base]')?.getAttribute('data-model-base'));
+    const supported=new Set();
+    for(const opt of (flyout || panel).querySelectorAll(byId('model-selector-effort-option'))){
+      const base=opt.closest('[data-model-base]')?.getAttribute('data-model-base');
+      if(!visible(opt) || (base ? modelName(base)!==key : !flyout) ||
+          opt.closest(':disabled,[aria-disabled="true"],[data-disabled=""],[data-disabled="true"]'))continue;
+      const level=effort(opt.getAttribute('data-effort') || label(opt));
+      if(level)supported.add(level);
+    }
+    const discovered=key && supported.size>1 ? {key,levels:rank.filter(level=>supported.has(level))} : null;
+    const trigger=menuState?.panel===panel ? menuState.trigger :
+      (lastMenuTrigger?.isConnected ? lastMenuTrigger : document.querySelector(triggerSelector+'[aria-expanded="true"]'));
+    if(!visible(trigger))return;
+    selection=null;
+    menuHandoff({panel},{modelChoice:true,discovered,destination:key,needsSlider:!!(group || owner ||
+      row.matches(byId('model-selector-effort-option')) || row.querySelector(byId('model-selector-effort-option'))),keepOpen:true,trigger,
+      composer:trigger.closest(composerSelector),view:trigger.closest(conversationSelector)});
   }
   function commitNative(state, target) {
     const action=selectionFor(state), control=target.control;
@@ -498,7 +604,13 @@
     if(!menuState || menuState.panel!==panel || menuState.key!==key || menuState.trigger!==trigger) {
       modelTrace('panel',key,activeLevel(trigger)+' / '+panel.getAttribute('data-testid'));
       const reuse=menuLease?.keepOpen && menuLease.key===key && sliderOwner?._state.key===key;
-      menuState={panel,trigger,key,levels:[],current:'',request:0,probed:false,probing:false,foreignHover:false};
+      const discovered=menuLease?.discovered;
+      const remembered=menuLease?.modelChoice && pickerLevels.get(trigger)?.get(key);
+      const known=discovered?.key===key ? discovered.levels :
+        remembered && performance.now()-remembered.time<60000 && remembered.levels.includes(activeLevel(trigger)) &&
+        matchingRow(panel,key)?.matches(groupSelector) ? remembered.levels : [];
+      menuState={panel,trigger,key,levels:known.slice(),
+        current:'',request:0,probed:false,probeCount:0,probing:false,foreignHover:false};
       if(reuse){
         menuState.levels=menuLease.levels.slice();sliderOwner._state=menuState;
         panel.prepend(sliderOwner);
@@ -511,7 +623,7 @@
       if(!state.levels.length) cacheOptions(state,options);
       state.current=activeLevel(trigger)||state.current;
       if(!state.levels.length && !state.probed && matchingRow(panel,key)) {
-        state.probed=true;
+        state.probed=true;state.probeCount++;
         revealOptions(state,null);
       }
     }
@@ -645,9 +757,13 @@
     syncSlider(getPanel(),trigger);
   }
 
+  document.addEventListener('click',retainPickerOnChoice,true);
+  document.addEventListener('keydown',retainPickerOnChoice,true);
   document.addEventListener('pointerdown', e=>{
     const trigger=e.target.closest?.(triggerSelector);
     if (trigger) lastMenuTrigger=trigger;
+    if(e.isTrusted && menuLease?.modelChoice && e.target.closest?.('.orbital-effort') && getPanel()?.contains(e.target))
+      endMenuHandoff(menuLease);
     if (e.isTrusted && !e.target.closest?.('.orbital-effort')) {
       if(selection)selection.keepOpen=false;
       if(menuLease){menuLease.keepOpen=false;endMenuHandoff(menuLease);}
@@ -679,7 +795,7 @@
     }
   });
   observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,
-    attributeFilter:['aria-expanded','aria-selected','aria-checked','data-state','data-effort','hidden']});
+    attributeFilter:['aria-expanded','aria-selected','aria-checked','data-state','data-model-label','data-effort','hidden']});
   window.addEventListener('popstate',schedule);
   window.addEventListener('resize',schedule,{passive:true});
   sync();

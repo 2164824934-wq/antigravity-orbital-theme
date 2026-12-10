@@ -7,7 +7,7 @@
 ## 安装
 
 1. 准备 Windows 桌面版 Antigravity **2.36.0** 和带有 `node:sqlite` 的 **Node.js 22.13 或更高版本**。在终端执行 `node --version` 可检查 Node.js 是否已加入 PATH。
-2. 下载并完整解压项目，或用 Git 克隆本仓库。[下载 v1.1.0 Windows 安装包](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/download/v1.1.0/Antigravity-Orbital-v1.1.0-Windows.zip)
+2. 下载并完整解压 Windows 安装包，或用 Git 克隆本仓库。[下载 v1.1.1 Windows 安装包](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/download/v1.1.1/Antigravity-Orbital-v1.1.1-Windows.zip)
 3. 正常退出 Antigravity，双击解压目录里的 **Install.cmd**。看到安装成功提示后，用原来的快捷方式打开 Antigravity。
 
 安装器默认查找 `%LOCALAPPDATA%\Programs\Antigravity\resources\app.asar`。自定义安装目录可在项目目录的 PowerShell 中运行下面的命令，将示例路径换成自己的路径。
@@ -22,7 +22,9 @@
 
 - **开屏与背景**　在主页和聊天页，远处的星系保持稳定，星屑缓慢上浮，近处的月面纹理沿地平线转动。主题响应系统的减少动态效果设置。
 - **用量与配额**　主页提供概览、模型和配额三个页签。概览与模型页支持近 7、30、90 天及工作区筛选。用量来自本机已有索引和统计文件；配额与聊天输入区读数取自已安装的 Context Meter。缺少可读数据时显示空状态或「—」。
-- **模型选择**　打开模型菜单，拖动滑杆即可更改当前模型支持的推理强度。拉满后，粉白色粒子在轨道里向左流动。松手后可以继续使用菜单，按 Esc 或点击外部关闭。
+- **模型选择**　选中模型后，列表保持在原位。对于支持多个推理强度档位的模型，可直接拖动滑杆，松手保存。拉满时轨道会显示流动的粉白色粒子。按 Esc 或点击菜单外部即可关闭。
+
+![修复前后切换模型的实机对比](preview/model-switch.webp)
 
 ![满档滑杆的实机粒子效果](preview/model-effort.webp)
 

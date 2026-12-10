@@ -20,6 +20,10 @@ html[data-orbital-theme] [data-orbital-surface] {
   background-color: transparent !important;
   background-image: none !important;
 }
+/* The native chat scroll fade ends in a solid color over the lunar background. */
+html[data-orbital-theme] div.absolute.bottom-0.z-10.pointer-events-none[style*="linear-gradient(to top"][style*="var(--background)"] {
+  background: transparent !important;
+}
 html[data-orbital-theme] :is([data-testid="sidebar"],[data-testid="sidebar-content"],[data-testid="sidebar-panel"]) {
   background: rgba(14,15,22,.78) !important;
   border-inline-end-color: var(--orbital-edge) !important;
@@ -123,8 +127,13 @@ html[data-orbital-theme] [data-orbital-menu] :is([data-testid="model-selector-it
   margin:0!important;transform:none!important;opacity:1!important;visibility:visible!important;
   pointer-events:none!important;animation:none!important;transition:none!important;
 }
-html[data-orbital-theme] [data-orbital-menu-copy]{
-  background:linear-gradient(128deg,#192228,#181b25)!important;
+/* Keep the native surface interactive as it measures and anchors itself.
+   Paint only the fixed frame during that interval, never both sets of rows. */
+html[data-orbital-switch-cover] :is([role="menu"]:has([data-testid="model-selector-panel"]),[data-testid="model-selector-panel"],[data-testid="model-selector-list"]){
+  filter:opacity(0)!important;animation:none!important;transition:none!important;
+}
+html[data-orbital-switch-cover] [role="menu"]:has([data-testid="model-selector-panel"]){
+  opacity:1!important;transform:none!important;
 }
 .orbital-track {position:relative;}
 .orbital-starflow {
