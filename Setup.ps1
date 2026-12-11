@@ -32,13 +32,48 @@ function Text-Hash([string]$Text) {
 function File-Hash([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
-function Archive-Action([string]$Command, [string]$HostFile, [string[]]$Hashes = @()) {
-    $arguments = @($manager,$Command,$AppPath,$backups)
+function Archive-Action([string]$Command, [string]$HostFile, [string[]]$Hashes = @(), [string]$ArchivePath = $AppPath) {
+    $arguments = @($manager,$Command,$ArchivePath,$backups)
     if ($HostFile) { $arguments += $HostFile }
     $arguments += $Hashes
     $result = & $node @arguments
     if ($LASTEXITCODE -ne 0) { throw "Archive $Command failed." }
     if ($result) { return ($result | ConvertFrom-Json) }
+}
+
+function Save-Record([bool]$Active) {
+    $record = [ordered]@{owner=$owner;status='uninstalled'}
+    if ($Active) {
+        $record.status = 'active'
+        $record.appPath = $AppPath
+        $record.configRoot = $ConfigRoot
+    }
+    $temp = Join-Path $DataRoot ('.orbital-record-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $previous = $temp + '.bak'
+    try {
+        [IO.File]::WriteAllText($temp, ($record | ConvertTo-Json -Compress), $utf8)
+        if ([IO.File]::Exists($stamp)) { [IO.File]::Replace($temp,$stamp,$previous) }
+        else { [IO.File]::Move($temp,$stamp) }
+    } finally {
+        [IO.File]::Delete($temp)
+        [IO.File]::Delete($previous)
+    }
+}
+
+function Test-LegacyRemoval($Record) {
+    # Older releases kept the same record after uninstall. Check all three owned components.
+    if (-not [IO.Path]::IsPathRooted($Record.appPath) -or -not [IO.Path]::IsPathRooted($Record.configRoot)) { return $false }
+    if ([IO.File]::Exists((Join-Path $Record.configRoot 'plugins/orbital-startup/.orbital-native-install.json'))) { return $false }
+    if ([IO.Directory]::Exists($releases)) {
+        foreach ($dir in (Get-ChildItem -LiteralPath $releases -Directory)) {
+            if ([IO.File]::Exists((Join-Path $dir.FullName '.files.json'))) { return $false }
+        }
+    }
+    if ([IO.File]::Exists($Record.appPath)) {
+        $old = Archive-Action -Command 'status' -ArchivePath $Record.appPath
+        return (-not $old.theme)
+    }
+    return $true
 }
 function Stage-Runtime {
     $hashes = [ordered]@{}
@@ -76,23 +111,36 @@ function Remove-InstalledRuntime {
     }
 }
 
-$mutex = New-Object Threading.Mutex($false, ('Local\AntigravityOrbitalSetup'+(Text-Hash $AppPath.ToUpperInvariant())))
-$held = $false
+function Enter-SetupLock([string]$Name) {
+    $lock = New-Object Threading.Mutex($false,$Name)
+    try {
+        try { $acquired = $lock.WaitOne(10000) } catch [Threading.AbandonedMutexException] { $acquired = $true }
+        if (-not $acquired) { throw 'Another theme installation is running.' }
+        return $lock
+    } catch { $lock.Dispose(); throw }
+}
+
+$dataLock = $null
+$appLock = $null
 try {
-    try { $held = $mutex.WaitOne(10000) } catch [Threading.AbandonedMutexException] { $held = $true }
-    if (-not $held) { throw 'Another theme installation is running.' }
-    $owned = [IO.File]::Exists($stamp)
-    if ($owned) {
+    $dataLock = Enter-SetupLock ('Local\AntigravityOrbitalData'+(Text-Hash $DataRoot.TrimEnd('\','/').ToUpperInvariant()))
+    $appLock = Enter-SetupLock ('Local\AntigravityOrbitalSetup'+(Text-Hash $AppPath.ToUpperInvariant()))
+    $bound = $false
+    if ([IO.File]::Exists($stamp)) {
         $state = ConvertFrom-Json ([IO.File]::ReadAllText($stamp,$utf8))
-        if ($state.owner -cne $owner -or $state.appPath -ine $AppPath -or $state.configRoot -ine $ConfigRoot) {
-            throw 'The installation record belongs to another application or configuration.'
+        if ($state.owner -cne $owner -or ($null -ne $state.status -and $state.status -cnotin @('active','uninstalled'))) {
+            throw 'Unrecognized theme installation record.'
         }
-    } elseif ($Action -eq 'Uninstall') {
-        Write-Host 'No installation from this package was found.'
-        return
-    } elseif ([IO.Directory]::Exists($DataRoot) -and [IO.Directory]::GetFileSystemEntries($DataRoot).Length) {
+        if ($state.status -ne 'uninstalled') {
+            $bound = $state.appPath -ieq $AppPath -and $state.configRoot -ieq $ConfigRoot
+            if (-not $bound -and ($null -ne $state.status -or -not (Test-LegacyRemoval $state))) {
+                throw 'Uninstall the active theme using its recorded application and configuration paths first.'
+            }
+        }
+    } elseif ($Action -eq 'Install' -and [IO.Directory]::Exists($DataRoot) -and [IO.Directory]::GetFileSystemEntries($DataRoot).Length) {
         throw "The theme data directory is already occupied: $DataRoot"
     }
+    if ($Action -eq 'Uninstall' -and -not $bound) { Write-Host 'No active theme was found.'; return }
     $appDirectory = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($AppPath))
     $appExe = Join-Path $appDirectory 'Antigravity.exe'
     $running = Get-Process -Name Antigravity -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq $appExe }
@@ -101,6 +149,7 @@ try {
         if ([IO.File]::Exists($AppPath)) { $null = Archive-Action 'restore' }
         & $registration -Action Restore -ConfigRoot $ConfigRoot
         Remove-InstalledRuntime
+        Save-Record $false
         Write-Host "Theme removed. Local archive backups are retained in $backups"
         return
     }
@@ -108,13 +157,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Node.js 22.13 or later with node:sqlite is required.' }
     if (-not [IO.File]::Exists($AppPath)) { throw "Antigravity archive not found: $AppPath" }
     $before = Archive-Action 'check'
-    if (($before.theme -and -not $before.managed) -or (-not $owned -and [IO.Directory]::Exists($nativeRoot))) {
+    if (($before.theme -and (-not $bound -or -not $before.managed)) -or (-not $bound -and [IO.Directory]::Exists($nativeRoot))) {
         throw 'Another installation already owns Orbital. Restore it using its original installer first.'
     }
-    if (-not $owned) {
+    if (-not $bound) {
         [void][IO.Directory]::CreateDirectory($DataRoot)
-        $state = [ordered]@{owner=$owner;appPath=$AppPath;configRoot=$ConfigRoot}
-        [IO.File]::WriteAllText($stamp,($state | ConvertTo-Json -Compress),$utf8)
+        Save-Record $true
     }
     $hostFile = Stage-Runtime
     $hadRegistration = [IO.File]::Exists($nativeState)
@@ -130,6 +178,6 @@ try {
     }
     Write-Host 'Theme installed. Open Antigravity normally.'
 } finally {
-    if ($held) { [void]$mutex.ReleaseMutex() }
-    $mutex.Dispose()
+    if ($appLock) { $appLock.ReleaseMutex(); $appLock.Dispose() }
+    if ($dataLock) { $dataLock.ReleaseMutex(); $dataLock.Dispose() }
 }

@@ -1,44 +1,65 @@
 # Antigravity Orbital · 星轨
 
-为 Windows 版 Antigravity 2.36.0 制作的非官方桌面主题。在客户端自己的窗口里，彗星汇成轨道，星系从画面下方移向左上角，真实工作区就绪后直接显现。
+星轨是 Windows 版 Google Antigravity **桌面 App** 的非官方主题。点击模型或图标后，菜单保持打开，可以接着拖动滑杆调整推理强度。开屏动画和星空背景都在客户端原窗口内显示。
 
-![窗口内的开屏动画](preview/startup.webp)
+Orbital is a Windows theme for the Google Antigravity desktop app. Switch models and adjust reasoning effort in the same open menu, then return to the workspace with an animated night sky.
 
-## 安装
+[下载 Windows 版 / Download](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/download/v1.2.1/Antigravity-Orbital-v1.2.1-Windows.zip) · [English quick start](#english-quick-start) · [报告问题 / Report a bug](https://github.com/2164824934-wq/antigravity-orbital-theme/issues/new?template=compatibility.yml)
 
-1. 准备 Windows 桌面版 Antigravity **2.36.0** 和带有 `node:sqlite` 的 **Node.js 22.13 或更高版本**。在终端执行 `node --version` 可检查 Node.js 是否已加入 PATH。
-2. 下载并完整解压 Windows 安装包，或用 Git 克隆本仓库。[下载 v1.2.0 Windows 安装包](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/download/v1.2.0/Antigravity-Orbital-v1.2.0-Windows.zip)
-3. 正常退出 Antigravity，双击解压目录里的 **Install.cmd**。看到安装成功提示后，用原来的快捷方式打开 Antigravity。
+![Antigravity 2.36.0 实机对比，修复前后切换模型时的菜单表现](preview/model-switch.webp)
 
-安装器默认查找 `%LOCALAPPDATA%\Programs\Antigravity\resources\app.asar`。自定义安装目录可在项目目录的 PowerShell 中运行下面的命令，将示例路径换成自己的路径。
+*Antigravity 2.36.0 实机录屏。切换模型后可以继续调节滑杆。 / Recorded in Antigravity 2.36.0.*
+
+## 安装与还原
+
+1. 确认使用 Windows x64 版 Antigravity **桌面 App**，并在终端运行 `node --version`。需要带 `node:sqlite` 的 **Node.js 22.13 或更高版本**。客户端版本见下方兼容性表。
+2. 下载并完整解压 Windows 安装包。发布页提供 ZIP 的 SHA-256，可用 PowerShell 的 `Get-FileHash` 核对。[下载与校验值](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/tag/v1.2.1)
+3. 正常退出 Antigravity，双击 **Install.cmd**。看到安装成功提示后，用原来的快捷方式启动。
+4. 需要还原时，退出客户端，双击同一包里的 **Uninstall.cmd**。要换安装位置，先从旧位置卸载主题，再对新位置运行安装器。
+
+安装器默认查找 `%LOCALAPPDATA%\Programs\Antigravity\resources\app.asar`。使用自定义路径时，安装和卸载都要指定同一个文件。
 
 ```powershell
 .\Setup.ps1 -Action Install -AppPath 'E:\Apps\Antigravity\resources\app.asar'
+.\Setup.ps1 -Action Uninstall -AppPath 'E:\Apps\Antigravity\resources\app.asar'
 ```
 
-如果 Windows 提示下载的脚本无法运行，请核对发布页上的 ZIP 文件 SHA-256，然后在 ZIP 的「属性」中勾选「解除锁定」并重新解压。也可以用 `git clone` 获取项目。已经装过同名主题的本地定制版时，请用原安装包的还原工具卸载旧版，再安装这个发行包。
+如果 Windows 提示下载的脚本无法运行，请先核对发布页的 SHA-256，然后在 ZIP 属性里勾选「解除锁定」并重新解压。也可以用 Git 克隆本仓库。装过其他来源的同名主题时，请先使用原安装包的还原工具。
 
 ## 使用
 
-- **开屏与背景**　在主页和聊天页，远处的星系保持稳定，星屑缓慢上浮，近处的月面纹理沿地平线转动。主题响应系统的减少动态效果设置。
-- **用量与配额**　主页提供概览、模型和配额三个页签。概览与模型页支持近 7、30、90 天及工作区筛选。用量来自本机已有索引和统计文件；配额与聊天输入区读数取自已安装的 Context Meter。缺少可读数据时显示空状态或「—」。
-- **模型选择**　模型名称前带有标志。Gemini 显示彩色四角星，Claude 显示橙色放射标，GPT 和其他受支持的 OpenAI 模型显示结形标志，Orchestrator 显示三节点图标。点击图标或名称即可选择，列表会保持打开。
-- **推理强度**　模型支持多个档位时，可在列表里直接拖动滑杆，松手保存。拉满时轨道会显示流动的粉白色粒子。按 Esc 或点击菜单外部即可关闭。
+- **模型菜单**支持点击图标或模型名称。提供多档推理强度的模型会显示滑杆，松手保存。滑杆获得键盘焦点后也可用方向键调整。按 Esc 或点击菜单外部可以关闭。
+- **开屏与工作区**共用星系、月面和星屑图层，响应系统的「减少动态效果」设置。
+- **本机用量**提供概览、模型和配额页签。前两个页签支持 7、30、90 天及工作区筛选。指标来自本机索引和统计文件，配额需要已安装的 Context Meter 提供读数。缺少数据时显示空状态或「—」。
 
-![模型名称前的标志和菜单顶部的推理强度滑杆](preview/model-icons.png)
+![模型标志和菜单顶部的推理强度滑杆](preview/model-icons.png)
 
-![修复前后切换模型的实机对比](preview/model-switch.webp)
+[观看窗口内的开屏动画](preview/startup.webp) · [观看满档滑杆的粒子效果](preview/model-effort.webp)
 
-![满档滑杆的实机粒子效果](preview/model-effort.webp)
+## 兼容性与验证
 
-## 卸载与兼容性
+安装器会校验客户端版本和归档成员，注册 `orbital-startup`，并修改 `app.asar` 以加载主题。原始归档备份保存在 `%LOCALAPPDATA%\AntigravityOrbitalTheme\backups`。升级客户端前建议先卸载主题。此发行包面向 Windows x64 桌面 App，独立的 Antigravity IDE 使用另一套版本号。[Google 官方版本列表](https://antigravity.google/releases/)
 
-正常退出 Antigravity，在项目目录双击 **Uninstall.cmd**。使用了自定义路径时，请用相同的参数运行 `Setup.ps1 -Action Uninstall`。还原后按原方式启动客户端即可。
+| Windows x64 客户端 | 本次验证 |
+| --- | --- |
+| 2.36.0 | 安装、重复安装、保留备份并换目录重装、卸载后归档和原有配置逐字节还原。上方录屏来自这个版本。 |
+| 2.39.0 | 在 Google 签名的客户端副本上验证了安装与还原。启动动画将四个星空图层交接给工作区，并让出首次使用设置页。 |
 
-安装器会注册 `orbital-startup`，并修改本机 Electron 客户端的 `app.asar` 以加载窗口主题。安装前校验版本与归档成员，在 `%LOCALAPPDATA%\AntigravityOrbitalTheme\backups` 保留本机备份。升级 Antigravity 前建议先卸载主题。当前安装器只接受 2.36.0。
+模型菜单的浏览器回归覆盖连续切换、原生菜单重建、拖动后重新打开、键盘操作和 Esc 关闭。维护者可以在 Windows 上对自己的客户端副本运行安装回归测试，测试只修改工作目录里的两份归档副本。GitHub Actions 使用固定校验值的 Google 2.39.0 安装包运行同一套安装回归。[测试脚本](tests/Test-Installer.ps1) · [Windows 自动测试](https://github.com/2164824934-wq/antigravity-orbital-theme/actions/workflows/windows.yml)
 
-## 素材和数据
+```powershell
+.\tests\Test-Installer.ps1 -StockArchive 'E:\Apps\Antigravity\resources\app.asar' -WorkRoot 'E:\OrbitalTests'
+```
 
-星空由本项目生成的四张天体图层组成。Antigravity 品牌图形取自本机客户端。模型品牌图形来自 LobeHub Icons，已嵌入主题，显示时无需联网。MIT 许可随图形保存在 `theme.css` 中。各品牌名称与标志归相应权利人所有。主题在本机读取和汇总用量数据。[LobeHub Icons](https://github.com/lobehub/lobe-icons)
+## English quick start
 
-视觉灵感来自 gggGalvin 展示的 Antigravity 美化效果。[观看原作品](https://www.douyin.com/video/7715815966353442786)
+1. Use the Windows x64 **Antigravity desktop app 2.36.0 or 2.39.0** and **Node.js 22.13+** with `node:sqlite` on PATH. Run `node --version` to check Node.js.
+2. Download and extract the Windows ZIP. Compare `Get-FileHash` on the ZIP with the published SHA-256. [Release and checksum](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/tag/v1.2.1)
+3. Quit Antigravity, run **Install.cmd**, and open the app from its usual shortcut.
+4. To roll back, quit the app and run **Uninstall.cmd**. For a custom installation, pass the same `-AppPath` to both commands as shown above. Uninstall before moving the app or upgrading to another desktop version. Original archive backups stay on your computer.
+
+To report a compatibility issue, include your Windows, Antigravity, Node.js and theme versions, the steps you took, and what happened. Reports can be in English or Chinese. [Open a compatibility report](https://github.com/2164824934-wq/antigravity-orbital-theme/issues/new?template=compatibility.yml)
+
+## 许可与致谢 / License and credits
+
+原创脚本与样式采用 MIT 许可。模型图标、客户端品牌标识、星空图层及视觉参考的来源单独列出。The project’s original scripts and styles are MIT-licensed. [MIT 许可](LICENSE) · [素材来源与第三方声明 / Asset credits](ASSETS.md)

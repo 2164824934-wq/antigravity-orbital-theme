@@ -1,0 +1,44 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.13.0'
+          package-manager-cache: false
+      - name: Check native window fallback
+        run: node --test tests/window-splash.test.cjs
+      - name: Extract the pinned Google desktop archive
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'orbital-fixture'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          $installer = Join-Path $fixture 'Antigravity-x64.exe'
+          $uri = 'https://storage.googleapis.com/antigravity-public/antigravity-hub/2.39.0-6460267027103744/windows-x64/Antigravity-x64.exe'
+          curl.exe --fail --location --silent --show-error --retry 3 --output $installer $uri
+          if ($LASTEXITCODE) { throw 'Download failed.' }
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+          if ($hash -cne '1EC24FC86139629D4A678BC8C0CEB9948C2F8E5591694B3B02ABFBAC8AC9EB39') { throw 'Unexpected installer hash.' }
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          & $seven e $installer '$PLUGINSDIR\app-64.7z' "-o$fixture" -y
+          if ($LASTEXITCODE) { throw 'Cannot extract the NSIS payload.' }
+          & $seven x (Join-Path $fixture 'app-64.7z') 'resources\app.asar' 'resources\app.asar.unpacked\*' "-o$fixture" -y
+          if ($LASTEXITCODE) { throw 'Cannot extract the desktop archive.' }
+      - name: Install, relocate and restore
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'orbital-fixture\resources\app.asar'
+          .\tests\Test-Installer.ps1 -StockArchive $archive -WorkRoot $env:RUNNER_TEMP

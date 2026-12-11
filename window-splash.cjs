@@ -43,10 +43,12 @@ function installWindowSplash(loading,utils,electron,isEnabled,brandPath){
   if(typeof loading?.attachLoadingOverlay!=='function')return;
   const original=loading.attachLoadingOverlay;
   let shown=false;
-  loading.attachLoadingOverlay=function(win,foreground,background){
-    if(shown || !isEnabled())return original(win,foreground,background);
+  loading.attachLoadingOverlay=function(win,foreground,background,options){
+    // 2.39 adds window-control options. Every native fallback must receive them intact.
+    const native=()=>original.apply(this,arguments);
+    if(shown || !isEnabled() || !utils.getLocalHubWindows().includes(win))return native();
     const hub=utils.getHubWebContents(win);
-    if(!hub || !win.contentView)return original(win,foreground,background);
+    if(!hub || !win.contentView)return native();
     const view=new electron.WebContentsView({webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
     const wc=view.webContents;
     let closed=false,loaded=false,started=false,timer=null,watch=null,probing=false;
@@ -62,7 +64,8 @@ function installWindowSplash(loading,utils,electron,isEnabled,brandPath){
     const layout=()=>{
       if(closed || win.isDestroyed() || wc.isDestroyed())return;
       const [width,height]=win.getContentSize();
-      const y=utils.hasCustomWindowControls?.(win)?32:0;
+      const customControls=options?.customWindowControls ?? utils.hasCustomWindowControls?.(win);
+      const y=customControls?32:0;
       const rect={x:0,y,width,height:Math.max(0,height-y)};
       view.setBounds(rect);state.contentBounds=rect;state.windowBounds=win.getBounds();
     };
@@ -103,10 +106,19 @@ function installWindowSplash(loading,utils,electron,isEnabled,brandPath){
       try{
         const visible=await hub.executeJavaScriptInIsolatedWorld(4602,[{code:`(() => {
           const drawn=el=>!!(el && el.getClientRects().length && el.getBoundingClientRect().height>1);
-          if(!document.documentElement.hasAttribute('data-orbital-theme')){
-            return [...document.querySelectorAll('button,a[role="button"]')].some(el=>drawn(el) &&
-              /^(sign in( with google)?|log in|使用 Google 账号登录|登录|重新连接|重试|try again|reconnect)$/i.test(el.textContent.trim()));
-          }
+          const interactive=el=>{
+            if(!drawn(el))return false;
+            const r=el.getBoundingClientRect();
+            const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            return el===hit || el.contains(hit);
+          };
+          // On first launch the workspace can already be mounted behind onboarding.
+          const promptButtons=document.querySelectorAll('button,[role="button"],dialog[open] a,[aria-modal="true"] a');
+          if([...promptButtons].some(el=>interactive(el) && (
+            el.closest('dialog[open],[aria-modal="true"],[role="dialog"]') ||
+            /^(?:sign in(?: with google)?|log in|continue|next|get started|try again|reconnect|使用 Google 账号登录|登录|继续|下一步|开始使用|重新连接|重试)$/i.test(el.textContent.trim())
+          )))return true;
+          if(!document.documentElement.hasAttribute('data-orbital-theme'))return false;
           const sky=document.querySelector('#orbital-sky-layer');
           if(sky && (!drawn(sky) || !window.__orbitalSkyReady))return false;
           const composer=[...document.querySelectorAll('[data-testid="agent-input-box"],.surface-composer,[contenteditable="true"]')].find(drawn);
@@ -171,7 +183,7 @@ function installWindowSplash(loading,utils,electron,isEnabled,brandPath){
       record('attached');
     }catch(err){
       close();
-      return original(win,foreground,background);
+      return native();
     }
   };
 }

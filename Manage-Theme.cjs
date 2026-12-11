@@ -8,6 +8,7 @@ const { Script } = require('node:vm');
 const begin = '\n/* Antigravity Orbital Theme 1 BEGIN */\n';
 const end = '/* Antigravity Orbital Theme 1 END */\n';
 const entry = 'dist/main.js';
+const desktopVersions = new Set(['2.36.0', '2.39.0']);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const checked = (condition, message) => { if (!condition) throw new Error(message); };
 
@@ -40,12 +41,6 @@ function archive(buffer) {
     return buffer.subarray(start, start + item.size);
   }
   return { buffer, header, body, members, content };
-}
-
-function assertApp(asar) {
-  const pkg = JSON.parse(asar.content('package.json'));
-  checked(pkg.name === 'antigravity' && pkg.version === '2.36.0' && pkg.main === entry,
-    'This installer applies to the Antigravity 2.36.0 desktop app. The archive was left in place.');
 }
 
 function integrity(bytes, spec) {
@@ -156,7 +151,7 @@ function loadState(file) {
 
 function run() {
   const [action, file, backupDirectory, hostFile, previousHash, installedHash] = process.argv.slice(2);
-  checked(['check','install','restore','rollback'].includes(action) && file && backupDirectory &&
+  checked(['status','check','install','restore','rollback'].includes(action) && file && backupDirectory &&
     path.basename(file).toLowerCase() === 'app.asar', 'Use the supplied setup script.');
   const appPath = path.resolve(file);
   const dir = path.resolve(backupDirectory);
@@ -165,7 +160,7 @@ function run() {
   const host = hostFile && path.resolve(hostFile);
   const unpackedRoot = appPath + '.unpacked';
   let lock;
-  if (action !== 'check') {
+  if (action !== 'check' && action !== 'status') {
     fs.mkdirSync(dir, {recursive:true});
     lock = fs.openSync(lockFile, 'wx');
   }
@@ -173,11 +168,17 @@ function run() {
     const before = archive(fs.readFileSync(appPath));
     const pkg = JSON.parse(before.content('package.json'));
     checked(pkg.name === 'antigravity', 'This is not an Antigravity desktop installation.');
-    if (pkg.version !== '2.36.0' && action === 'restore' && pkg.main && !before.content(pkg.main).includes(Buffer.from(begin))) {
+    if (action === 'status') {
+      const { marker } = splitMarker(before.content(pkg.main).toString('utf8'));
+      console.log(JSON.stringify({version:pkg.version, theme:!!marker}));
+      return;
+    }
+    if (!desktopVersions.has(pkg.version) && action === 'restore' && pkg.main && !splitMarker(before.content(pkg.main).toString('utf8')).marker) {
       console.log(JSON.stringify({action, theme:false, version:pkg.version}));
       return;
     }
-    assertApp(before);
+    checked(desktopVersions.has(pkg.version) && pkg.main === entry,
+      'Supported Antigravity desktop versions: ' + [...desktopVersions].join(', ') + '. Archive left in place.');
     for (const required of ['dist/utils.js','dist/loadingOverlay.js']) {
       checked(before.members.has(required), 'Unavailable desktop integration: ' + required);
     }

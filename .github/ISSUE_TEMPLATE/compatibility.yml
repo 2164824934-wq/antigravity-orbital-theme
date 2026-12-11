@@ -1,0 +1,37 @@
+name: Compatibility or bug report / 兼容性与故障反馈
+description: Report what happened when you installed or used Orbital on Windows.
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Versions / 版本
+      description: Windows version, Antigravity desktop app version, Orbital release, and the output of node --version.
+      placeholder: Windows 11 24H2 · Antigravity 2.36.0 · Orbital v1.2.1 · Node.js v22.13.0
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen? / 出现在哪一步？
+      options:
+        - Installation, upgrade or uninstall / 安装、升级或卸载
+        - Startup or workspace / 开屏或工作区
+        - Model picker or reasoning effort / 模型菜单或推理强度
+        - Dashboard or quota / 用量面板或配额
+        - Something else / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Include whether you used the default or a custom install location. For a picker issue, include the model and the sequence of clicks or keys.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / 预期与实际结果
+      description: Include the relevant error text or a cropped screenshot if available. Remove account details, private workspace names and conversations.
+    validations:
+      required: true
