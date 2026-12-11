@@ -23,6 +23,13 @@ jobs:
           package-manager-cache: false
       - name: Check native window fallback
         run: node --test tests/window-splash.test.cjs
+      - name: Check legacy and native model icons in Chrome
+        run: |
+          $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+          $page = [Uri]::new((Get-Item 'tests/model-icons.html').FullName).AbsoluteUri
+          $profile = Join-Path $env:RUNNER_TEMP 'orbital-chrome'
+          $dom = & $chrome --headless=new --disable-extensions --no-first-run "--user-data-dir=$profile" --virtual-time-budget=4000 --dump-dom $page 2>$null | Out-String
+          if ($dom -notmatch '<body data-result="passed"') { throw 'Model icon regression failed.' }
       - name: Extract the pinned Google desktop archive
         run: |
           $fixture = Join-Path $env:RUNNER_TEMP 'orbital-fixture'

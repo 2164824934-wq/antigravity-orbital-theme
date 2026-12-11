@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Orbital model icon regression</title>
+<link rel="stylesheet" href="../theme.css">
+<body data-result="pending">
+<div data-testid="model-selector-panel" role="menu">
+  <div role="menuitem" id="old"><span data-testid="model-selector-effort-group">Gemini 4</span></div>
+  <div role="menuitem" id="new">
+    <img data-testid="model-selector-icon" alt="" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='12'%3E%3C/svg%3E">
+    <span data-testid="model-selector-effort-group">Claude Opus</span>
+  </div>
+</div>
+<script src="../theme.js"></script>
+<script>
+  const oldLabel = document.querySelector('#old span');
+  const label = document.querySelector('#new span');
+  const image = document.querySelector('#new img');
+  const goodSource = image.src;
+  const nextTurn = () => new Promise(resolve => setTimeout(resolve, 40));
+  function check(condition, message) {
+    if (!condition) throw Error(message);
+  }
+  async function run() {
+    await image.decode();
+    await nextTurn();
+    check(oldLabel.dataset.orbitalModelIcon === 'gemini', 'Missing fallback on an older row');
+    check(!label.hasAttribute('data-orbital-model-icon'), 'A second icon appeared beside a loaded native image');
+    const failed = new Promise(resolve => image.addEventListener('error', resolve, {once:true}));
+    image.src = 'data:image/png;base64,AA==';
+    await failed;
+    await nextTurn();
+    check(label.dataset.orbitalModelIcon === 'claude' && getComputedStyle(image).display === 'none',
+      'A failed native image should be replaced by one visible fallback');
+    image.src = goodSource;
+    await image.decode();
+    await nextTurn();
+    check(!label.hasAttribute('data-orbital-model-icon') && getComputedStyle(image).display !== 'none',
+      'The recovered native image should regain its place');
+    image.remove();
+    await nextTurn();
+    check(label.dataset.orbitalModelIcon === 'claude', 'A missing native image should restore the fallback');
+    document.body.dataset.result = 'passed';
+  }
+  run().catch(err => {
+    document.body.dataset.result = 'failed';
+    document.body.append(err.message);
+  });
+</script>
+</body>
+</html>

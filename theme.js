@@ -149,8 +149,10 @@
     ['openai', /^(?:openai[\s/:_-]+)?(?:gpt|chatgpt|codex|o[1-9]\d*)(?=$|[\s._:/-]|\d)/i]
   ];
   let iconPanel = null;
+  const nativeModelIcon = byId('model-selector-icon');
   function decorateModelRows(panel) {
     const labels = new Map();
+    const brokenIcons = new Set();
     for (const row of panel.querySelectorAll(modelItemSelector)) {
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       let text;
@@ -161,8 +163,20 @@
       const name = normalized(row.getAttribute('data-model-base') || text.data);
       const brand = row.matches(byId('model-selector-orchestrator')) || /^orchestrator\b/i.test(name)
         ? 'orchestrator' : modelBrands.find(([, pattern]) => pattern.test(name))?.[0];
-      if (brand) labels.set(text.parentElement, brand);
+      if (!brand) continue;
+      // 2.39 puts a native brand image next to the label; 2.36 has no image slot.
+      const item = row.closest('[role^="menuitem"],[role="option"]') || row;
+      const icon = item.querySelector(nativeModelIcon);
+      if (icon) {
+        if (!(icon instanceof HTMLImageElement) || !icon.complete || icon.naturalWidth) continue;
+        brokenIcons.add(icon);
+      }
+      labels.set(text.parentElement, brand);
     }
+    for (const icon of panel.querySelectorAll('[data-orbital-broken-icon]')) {
+      if (!brokenIcons.has(icon)) icon.removeAttribute('data-orbital-broken-icon');
+    }
+    for (const icon of brokenIcons) icon.toggleAttribute('data-orbital-broken-icon', true);
     for (const old of panel.querySelectorAll('[data-orbital-model-icon]')) {
       if (!labels.has(old)) old.removeAttribute('data-orbital-model-icon');
     }
@@ -171,6 +185,9 @@
     }
   }
   const iconObserver = new MutationObserver(() => { if (iconPanel) decorateModelRows(iconPanel); });
+  for (const event of ['load','error']) document.addEventListener(event, e => {
+    if (e.target.matches?.(nativeModelIcon) && iconPanel?.contains(e.target)) decorateModelRows(iconPanel);
+  }, true);
   function watchModelIcons(panel) {
     if (panel === iconPanel) return;
     iconObserver.disconnect();
@@ -178,7 +195,7 @@
     if (!panel) return;
     decorateModelRows(panel);
     iconObserver.observe(panel, {subtree:true, childList:true, characterData:true, attributes:true,
-      attributeFilter:['data-model-base','data-testid']});
+      attributeFilter:['data-model-base','data-testid','src']});
   }
   const groupRows = groupSelector + ',' + byId('model-selector-item') + ',[role="menuitem"]';
   const delay = ms => new Promise(resolve => setTimeout(resolve,ms));

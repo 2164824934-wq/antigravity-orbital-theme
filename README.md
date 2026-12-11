@@ -6,9 +6,9 @@ Orbital is a Windows theme for the Google Antigravity desktop app. Switch models
 
 [下载 Windows 版 / Download](https://github.com/2164824934-wq/antigravity-orbital-theme/releases/download/v1.2.1/Antigravity-Orbital-v1.2.1-Windows.zip) · [English quick start](#english-quick-start) · [报告问题 / Report a bug](https://github.com/2164824934-wq/antigravity-orbital-theme/issues/new?template=compatibility.yml)
 
-![Antigravity 2.36.0 实机对比，修复前后切换模型时的菜单表现](preview/model-switch.webp)
+![Antigravity 2.39.0 桌面实机，连续切换 Gemini 与 Claude，拖动推理强度滑杆到最高档](preview/model-picker-2.39.webp)
 
-*Antigravity 2.36.0 实机录屏。切换模型后可以继续调节滑杆。 / Recorded in Antigravity 2.36.0.*
+*Antigravity 2.39.0 实机，约 7 秒。/ Recorded in the desktop app. [查看 2.36.0 修复前后对比](preview/model-switch.webp)*
 
 ## 安装与还原
 
@@ -28,13 +28,13 @@ Orbital is a Windows theme for the Google Antigravity desktop app. Switch models
 
 ## 使用
 
-- **模型菜单**支持点击图标或模型名称。提供多档推理强度的模型会显示滑杆，松手保存。滑杆获得键盘焦点后也可用方向键调整。按 Esc 或点击菜单外部可以关闭。
+- **模型菜单**支持点击图标或模型名称。新版客户端已有模型图标时沿用原图，缺少图标或图片加载失败时用主题自带的图形补上。提供多档推理强度的模型会显示滑杆，松手保存。滑杆获得键盘焦点后也可用方向键调整。按 Esc 或点击菜单外部可以关闭。
 - **开屏与工作区**共用星系、月面和星屑图层，响应系统的「减少动态效果」设置。
 - **本机用量**提供概览、模型和配额页签。前两个页签支持 7、30、90 天及工作区筛选。指标来自本机索引和统计文件，配额需要已安装的 Context Meter 提供读数。缺少数据时显示空状态或「—」。
 
 ![模型标志和菜单顶部的推理强度滑杆](preview/model-icons.png)
 
-[观看窗口内的开屏动画](preview/startup.webp) · [观看满档滑杆的粒子效果](preview/model-effort.webp)
+[观看 2.39.0 开屏到首次使用页](preview/startup-2.39.webp) · [观看 2.36.0 开屏到工作区](preview/startup.webp) · [观看满档滑杆的粒子效果](preview/model-effort.webp)
 
 ## 兼容性与验证
 
@@ -42,8 +42,8 @@ Orbital is a Windows theme for the Google Antigravity desktop app. Switch models
 
 | Windows x64 客户端 | 本次验证 |
 | --- | --- |
-| 2.36.0 | 安装、重复安装、保留备份并换目录重装、卸载后归档和原有配置逐字节还原。上方录屏来自这个版本。 |
-| 2.39.0 | 在 Google 签名的客户端副本上验证了安装与还原。启动动画将四个星空图层交接给工作区，并让出首次使用设置页。 |
+| 2.36.0 | 从主题 v1.2.0 升级、重复安装、保留备份并换目录重装。卸载后归档和原有配置逐字节还原。 |
+| 2.39.0 | 在 Google 签名的客户端副本上验证了开屏交接、六行模型各显示一个图标、连续三次切换、拖动滑杆到最高档、按 Esc 关闭后重新打开并保留档位。安装与换目录重装后均可还原。 |
 
 模型菜单的浏览器回归覆盖连续切换、原生菜单重建、拖动后重新打开、键盘操作和 Esc 关闭。维护者可以在 Windows 上对自己的客户端副本运行安装回归测试，测试只修改工作目录里的两份归档副本。GitHub Actions 使用固定校验值的 Google 2.39.0 安装包运行同一套安装回归。[测试脚本](tests/Test-Installer.ps1) · [Windows 自动测试](https://github.com/2164824934-wq/antigravity-orbital-theme/actions/workflows/windows.yml)
 

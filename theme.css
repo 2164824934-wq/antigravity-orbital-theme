@@ -86,6 +86,7 @@ html[data-orbital-theme] [data-orbital-menu] {
 html[data-orbital-theme] [data-orbital-menu] :is([data-testid="model-selector-item"],[role="option"],[role="menuitemradio"]):is(:hover,:focus-visible) {
   background-color: rgba(172,158,214,.13) !important;
 }
+[data-orbital-broken-icon] { display: none !important; }
 [data-orbital-model-icon]::before {
   content: "";
   display: inline-block;
