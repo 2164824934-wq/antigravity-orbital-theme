@@ -142,6 +142,44 @@
   }
 
   const groupSelector = byId('model-selector-effort-group');
+  const modelItemSelector = [groupSelector, byId('model-selector-item'), byId('model-selector-orchestrator')].join(',');
+  const modelBrands = [
+    ['gemini', /^(?:google[\s/:_-]+)?gemini\b/i],
+    ['claude', /^(?:anthropic[\s/:_-]+)?claude\b/i],
+    ['openai', /^(?:openai[\s/:_-]+)?(?:gpt|chatgpt|codex|o[1-9]\d*)(?=$|[\s._:/-]|\d)/i]
+  ];
+  let iconPanel = null;
+  function decorateModelRows(panel) {
+    const labels = new Map();
+    for (const row of panel.querySelectorAll(modelItemSelector)) {
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode())) {
+        if (text.data.trim() && !text.parentElement.closest('svg,[aria-hidden="true"]')) break;
+      }
+      if (!text) continue;
+      const name = normalized(row.getAttribute('data-model-base') || text.data);
+      const brand = row.matches(byId('model-selector-orchestrator')) || /^orchestrator\b/i.test(name)
+        ? 'orchestrator' : modelBrands.find(([, pattern]) => pattern.test(name))?.[0];
+      if (brand) labels.set(text.parentElement, brand);
+    }
+    for (const old of panel.querySelectorAll('[data-orbital-model-icon]')) {
+      if (!labels.has(old)) old.removeAttribute('data-orbital-model-icon');
+    }
+    for (const [label, brand] of labels) {
+      if (label.dataset.orbitalModelIcon !== brand) label.dataset.orbitalModelIcon = brand;
+    }
+  }
+  const iconObserver = new MutationObserver(() => { if (iconPanel) decorateModelRows(iconPanel); });
+  function watchModelIcons(panel) {
+    if (panel === iconPanel) return;
+    iconObserver.disconnect();
+    iconPanel = panel;
+    if (!panel) return;
+    decorateModelRows(panel);
+    iconObserver.observe(panel, {subtree:true, childList:true, characterData:true, attributes:true,
+      attributeFilter:['data-model-base','data-testid']});
+  }
   const groupRows = groupSelector + ',' + byId('model-selector-item') + ',[role="menuitem"]';
   const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
   let menuState = null;
@@ -341,6 +379,7 @@
   }
   const pickerShell=panel=>panel.closest('[role="menu"]') || panel;
   function makeMenuCopy(panel,action) {
+    watchModelIcons(panel);
     const shell=pickerShell(panel), rect=shell.getBoundingClientRect(), copy=shell.cloneNode(true);
     const originals=[shell,...shell.querySelectorAll('*')], replicas=[copy,...copy.querySelectorAll('*')];
     copy.inert=true;
@@ -597,6 +636,7 @@
     sliderOwner=null;
   }
   function syncSlider(panel,trigger) {
+    watchModelIcons(panel);
     if(!panel || !trigger) { if(menuLease?.keepOpen)return;menuState=null;removeSlider();return; }
     panel.dataset.orbitalMenu='';
     const key=activeModel(trigger);
@@ -648,22 +688,31 @@
         styleLevel(slider,Number(input.value));
       }
       input.addEventListener('pointerdown',e=>{
-        if(e.button!==0) return;
+        if(e.button!==0 || slider._dragging) return;
         e.preventDefault();e.stopPropagation();slider._dragging=true;
         slider.setAttribute('data-orbital-pointer','');
         input.focus({preventScroll:true});
         try{input.setPointerCapture(e.pointerId);}catch{}
         track(e);
+        // The compositor can drop capture when the held menu hands off to the
+        // native one. Keep tracking this pointer until release or cancellation.
+        const drag=new AbortController(), options={capture:true,signal:drag.signal};
+        function finish(){
+          drag.abort();
+          slider._dragging=false;
+          if(input.hasPointerCapture(e.pointerId))input.releasePointerCapture(e.pointerId);
+        }
+        function update(event){
+          if(event.pointerId!==e.pointerId)return;
+          if(event.type==='pointercancel' || (event.type==='pointermove' && !(event.buttons&1)) || !input.isConnected){
+            finish();schedule();return;
+          }
+          event.preventDefault();event.stopPropagation();track(event);
+          if(event.type==='pointerup'){finish();chooseLevel(slider,input);}
+        }
+        for(const type of ['pointermove','pointerup','pointercancel'])window.addEventListener(type,update,options);
+        window.addEventListener('blur',()=>{finish();schedule();},{signal:drag.signal});
       });
-      input.addEventListener('pointermove',e=>{if(slider._dragging){e.preventDefault();e.stopPropagation();track(e);}});
-      input.addEventListener('pointerup',e=>{
-        if(!slider._dragging) return;
-        e.preventDefault();e.stopPropagation();track(e);slider._dragging=false;
-        chooseLevel(slider,input);
-        if(input.hasPointerCapture(e.pointerId))input.releasePointerCapture(e.pointerId);
-      });
-      input.addEventListener('lostpointercapture',()=>{slider._dragging=false;});
-      input.addEventListener('pointercancel',()=>{slider._dragging=false;schedule();});
       input.addEventListener('click',e=>e.stopPropagation());
       input.addEventListener('input',()=>styleLevel(slider,Number(input.value)));
       input.addEventListener('change',()=>chooseLevel(slider,input));
@@ -785,6 +834,12 @@
     menuState.panel.removeAttribute('data-orbital-probing');
   },true);
   const observer = new MutationObserver(entries=>{
+    // Decorate a newly mounted menu before its first paint, including keyboard opens.
+    if (!iconPanel?.isConnected) {
+      const opened = entries.find(e => e.attributeName === 'aria-expanded' && e.target.matches(triggerSelector));
+      if (opened) lastMenuTrigger = opened.target;
+      if (lastMenuTrigger?.getAttribute('aria-expanded') === 'true') watchModelIcons(document.querySelector(modelsSelector));
+    }
     menuLease?.update();
     for (const entry of entries) {
       if (entry.target.closest?.('.orbital-home-hub,.orbital-effort,.orbital-readout')) continue;
